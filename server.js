@@ -258,35 +258,80 @@ app.post("/orders", async function(request, response) {
     WEEK 7 - MONGODB INTEGRATION
     Update the availability of a lesson.
 */
+
 app.put("/lessons/:id", async function(request, response) {
     try {
-        // Convert the lesson ID from the URL to a number
         const lessonId = Number(request.params.id);
 
-        // Read the new availability from the request
-        const availability = request.body.availability;
-
-        // Validate the submitted values
-        if (
-            !Number.isInteger(lessonId) ||
-            !Number.isInteger(availability) ||
-            availability < 0
-        ) {
+        // Check that the lesson ID is valid
+        if (!Number.isInteger(lessonId)) {
             return response.status(400).json({
-                message: "Invalid lesson ID or availability"
+                message: "Invalid lesson ID"
             });
         }
 
-        // Access the lessons collection
-        const lessonsCollection = client.db("skillspring").collection("lessons");
+        // Fields that can be updated
+        const allowedFields = [
+            "subject",
+            "location",
+            "price",
+            "availability",
+            "image",
+            "icon"
+        ];
 
-        // Update the matching lesson
+        const updates = {};
+
+        // Only include permitted fields from the request
+        for (const field of allowedFields) {
+            if (request.body[field] !== undefined) {
+                updates[field] = request.body[field];
+            }
+        }
+
+        // Require at least one field
+        if (Object.keys(updates).length === 0) {
+            return response.status(400).json({
+                message: "No valid lesson fields provided"
+            });
+        }
+
+        // Validate numeric values
+        if (
+            (updates.price !== undefined &&
+                (!Number.isFinite(updates.price) || updates.price < 0)) ||
+            (updates.availability !== undefined &&
+                (!Number.isInteger(updates.availability) ||
+                 updates.availability < 0))
+        ) {
+            return response.status(400).json({
+                message: "Invalid price or availability"
+            });
+        }
+
+        // Validate text values
+        for (const field of ["subject", "location", "image", "icon"]) {
+            if (
+                updates[field] !== undefined &&
+                (typeof updates[field] !== "string" ||
+                 updates[field].trim() === "")
+            ) {
+                return response.status(400).json({
+                    message: "Invalid value for " + field
+                });
+            }
+        }
+
+        const lessonsCollection = client
+            .db("skillspring")
+            .collection("lessons");
+
+        // Update the selected lesson
         const result = await lessonsCollection.updateOne(
             { id: lessonId },
-            { $set: { availability: availability } }
+            { $set: updates }
         );
 
-        // Check whether the lesson exists
         if (result.matchedCount === 0) {
             return response.status(404).json({
                 message: "Lesson not found"
@@ -294,18 +339,18 @@ app.put("/lessons/:id", async function(request, response) {
         }
 
         response.json({
-            message: "Lesson availability updated successfully!"
+            message: "Lesson updated successfully!",
+            updatedFields: Object.keys(updates)
         });
 
     } catch (error) {
         console.error("Error updating lesson:", error.message);
 
         response.status(500).json({
-            message: "Failed to update lesson availability"
+            message: "Failed to update lesson"
         });
     }
 });
-
 
 
 
