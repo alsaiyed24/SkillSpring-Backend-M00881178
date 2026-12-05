@@ -320,6 +320,73 @@ app.post("/orders", async function(request, response) {
 
 
 /*
+    CHALLENGE - ENROLMENT
+
+    Returns the number of spaces purchased
+    for a particular lesson.
+*/
+app.get("/enrolment/:lessonid", async function(request, response) {
+    try {
+        const lessonId = Number(request.params.lessonid);
+
+        // Validate the lesson ID
+        if (!Number.isInteger(lessonId) || lessonId <= 0) {
+            return response.status(400).json({
+                message: "Invalid lesson ID"
+            });
+        }
+
+        const database = client.db("skillspring");
+
+        const lessonsCollection = database.collection("lessons");
+        const ordersCollection = database.collection("orders");
+
+        // Confirm the lesson exists
+        const lesson = await lessonsCollection.findOne({
+            id: lessonId
+        });
+
+        if (!lesson) {
+            return response.status(404).json({
+                message: "Lesson not found"
+            });
+        }
+
+        // Count every occurrence of this lesson in saved orders
+        const results = await ordersCollection.aggregate([
+            {
+                $unwind: "$cart"
+            },
+            {
+                $match: {
+                    cart: lessonId
+                }
+            },
+            {
+                $count: "enrolment"
+            }
+        ]).toArray();
+
+        const enrolment = results.length > 0
+            ? results[0].enrolment
+            : 0;
+
+        response.json({
+            lessonId: lessonId,
+            subject: lesson.subject,
+            enrolment: enrolment
+        });
+
+    } catch (error) {
+        console.error("Error retrieving enrolment:", error.message);
+
+        response.status(500).json({
+            message: "Failed to retrieve enrolment"
+        });
+    }
+});
+
+/*
     WEEK 7 - MONGODB INTEGRATION
     Update the availability of a lesson.
 */
