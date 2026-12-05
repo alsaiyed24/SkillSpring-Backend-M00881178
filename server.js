@@ -131,6 +131,71 @@ app.get("/lessons", async function(request, response) {
         });
     }
 });
+
+
+/*
+    CHALLENGE TASK - BACKEND SEARCH
+
+    Search lessons using a single search term.
+    MongoDB performs the filtering.
+*/
+app.get("/search", async function(request, response) {
+    try {
+        const searchTerm = String(request.query.query || "").trim();
+
+        if (searchTerm === "") {
+            return response.status(400).json({
+                message: "Please enter a search term"
+            });
+        }
+
+        // Treat special characters as ordinary search text
+        const safeTerm = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+        const lessonsCollection = client
+            .db("skillspring")
+            .collection("lessons");
+
+        const lessons = await lessonsCollection.aggregate([
+            {
+                $match: {
+                    $or: [
+                        { subject: { $regex: safeTerm, $options: "i" } },
+                        { location: { $regex: safeTerm, $options: "i" } },
+                        {
+                            $expr: {
+                                $regexMatch: {
+                                    input: { $toString: "$price" },
+                                    regex: safeTerm,
+                                    options: "i"
+                                }
+                            }
+                        },
+                        {
+                            $expr: {
+                                $regexMatch: {
+                                    input: { $toString: "$availability" },
+                                    regex: safeTerm,
+                                    options: "i"
+                                }
+                            }
+                        }
+                    ]
+                }
+            }
+        ]).toArray();
+
+        response.json(lessons);
+
+    } catch (error) {
+        console.error("Error searching lessons:", error.message);
+
+        response.status(500).json({
+            message: "Failed to search lessons"
+        });
+    }
+});
+
     
 
 /*
