@@ -386,6 +386,92 @@ app.get("/enrolment/:lessonid", async function(request, response) {
     }
 });
 
+
+
+/*
+    CHALLENGE - TEACHERS
+
+    Retrieve all teachers from MongoDB.
+*/
+app.get("/teachers", async function(request, response) {
+    try {
+        const teachersCollection = client
+            .db("skillspring")
+            .collection("teachers");
+
+        // Retrieve all teachers, sorted by teacher ID
+        const teachers = await teachersCollection
+            .find({})
+            .sort({ teacherId: 1 })
+            .toArray();
+
+        response.json(teachers);
+
+    } catch (error) {
+        console.error("Error fetching teachers:", error.message);
+
+        response.status(500).json({
+            message: "Failed to fetch teachers"
+        });
+    }
+});
+
+
+
+
+/*
+    CHALLENGE - TEACHERS
+
+    Retrieve all lessons taught by a selected teacher.
+*/
+app.get("/teachers/:id/lessons", async function(request, response) {
+    try {
+        const teacherId = Number(request.params.id);
+
+        // Validate the teacher ID
+        if (!Number.isInteger(teacherId) || teacherId <= 0) {
+            return response.status(400).json({
+                message: "Invalid teacher ID"
+            });
+        }
+
+        const database = client.db("skillspring");
+
+        const teachersCollection = database.collection("teachers");
+        const lessonsCollection = database.collection("lessons");
+
+        // Find the selected teacher
+        const teacher = await teachersCollection.findOne({
+            teacherId: teacherId
+        });
+
+        if (!teacher) {
+            return response.status(404).json({
+                message: "Teacher not found"
+            });
+        }
+
+        // Retrieve lessons associated with this teacher
+        const lessons = await lessonsCollection.find({
+            id: { $in: teacher.lessonIds }
+        }).toArray();
+
+        response.json({
+            teacherId: teacher.teacherId,
+            teacherName: teacher.firstName + " " + teacher.lastName,
+            lessons: lessons
+        });
+
+    } catch (error) {
+        console.error("Error fetching teacher lessons:", error.message);
+
+        response.status(500).json({
+            message: "Failed to fetch teacher lessons"
+        });
+    }
+});
+
+
 /*
     WEEK 7 - MONGODB INTEGRATION
     Update the availability of a lesson.
